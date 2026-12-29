@@ -221,6 +221,10 @@ export class SplitwiseClient {
     if (body.success !== true) throw new SplitwiseError("INVALID_RESPONSE", "Splitwise did not confirm deletion.");
   }
 
+  async listComments(expense_id: number): Promise<Comment[]> {
+    return field(await this.#request("get_comments", { expense_id }), "comments", "array");
+  }
+
   async addComment(expense_id: number, content: string): Promise<Comment> {
     return field(await this.#request("create_comment", undefined, { expense_id, content }), "comment", "object");
   }

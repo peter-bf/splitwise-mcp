@@ -54,6 +54,7 @@ export interface Expense {
   cost: string;
   currency_code: string;
   date: string;
+  updated_at?: string;
   payment?: boolean;
   deleted_at?: string | null;
   users: ExpenseShare[];
@@ -62,6 +63,9 @@ export interface Expense {
 export interface Comment {
   id: number;
   relation_id: number;
+  user?: Person;
+  created_at?: string;
+  deleted_at?: string | null;
   content: string;
 }
 
@@ -70,6 +74,8 @@ export interface ExpenseFilter {
   friend_id?: number;
   dated_after?: string;
   dated_before?: string;
+  updated_after?: string;
+  updated_before?: string;
   limit?: number;
   offset?: number;
 }

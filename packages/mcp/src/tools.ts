@@ -84,7 +84,7 @@ const personView = (person: Person) => ({ id: person.id, name: displayName(perso
 const groupView = (group: Group) => ({ id: group.id, name: group.name, members: group.members.map(personView) });
 const expenseView = (expense: Expense) => ({
   id: expense.id, group_id: expense.group_id, description: expense.description, details: expense.details,
-  cost: expense.cost, currency_code: expense.currency_code, date: expense.date, payment: expense.payment,
+  cost: expense.cost, currency_code: expense.currency_code, date: expense.date, updated_at: expense.updated_at, payment: expense.payment,
   deleted_at: expense.deleted_at, users: expense.users?.map(({ user_id, paid_share, owed_share }) => ({ user_id, paid_share, owed_share })),
 });
 function numericRef(value: Reference, minimum: number): number | undefined {
@@ -242,22 +242,38 @@ export function createToolset(client: SplitwiseClient) {
         const friends = (await client.listFriends()).map(value => ({ ...personView(value), balance: value.balance }));
         return success(`Balances for ${friends.length} friends.`, { friends });
       }),
-    list_expenses: define("List expenses by group or friend, with optional expense-date filters and pagination.",
+    get_expense: define("Get one expense by ID, including each participant's paid and owed shares.",
+      z.strictObject({ expense_id: id }), async ({ expense_id }) => {
+        const expense = await client.getExpense(expense_id);
+        return success(`Found expense #${expense.id}.`, expenseView(expense));
+      }),
+    list_comments: define("Read comments on one expense by ID.",
+      z.strictObject({ expense_id: id }), async ({ expense_id }) => {
+        const comments = (await client.listComments(expense_id)).map(({ id, content, user, created_at, deleted_at }) => ({
+          id, content: deleted_at ? null : content, user: user && personView(user), created_at, deleted_at,
+        }));
+        return success(`Found ${comments.length} comments.`, { expense_id, comments });
+      }),
+    list_expenses: define("List expenses by group or friend, with optional expense-date and last-update filters and pagination.",
       z.strictObject({
         group: groupRef.optional(), friend: ref.optional(),
         dated_after: dayOrInstant.optional(), dated_before: dayOrInstant.optional(),
+        updated_after: dayOrInstant.optional(), updated_before: dayOrInstant.optional(),
         limit: z.number().int().min(1).max(100).default(20), offset: z.number().int().nonnegative().default(0),
-      }), async ({ group, friend, dated_after, dated_before, limit, offset }) => {
+      }), async ({ group, friend, dated_after, dated_before, updated_after, updated_before, limit, offset }) => {
         if (group !== undefined && friend !== undefined) {
           throw new SplitwiseError("INVALID_INPUT", "Use either group or friend; Splitwise ignores friend when group is set.");
         }
         if (dated_after && dated_before && dated_after > dated_before) {
           throw new SplitwiseError("INVALID_INPUT", "dated_after must not be after dated_before.");
         }
+        if (updated_after && updated_before && updated_after > updated_before) {
+          throw new SplitwiseError("INVALID_INPUT", "updated_after must not be after updated_before.");
+        }
         const expenses = (await client.listExpenses({
           group_id: group === undefined ? undefined : await getGroupId(group),
           friend_id: friend === undefined ? undefined : await getFriendId(friend),
-          dated_after, dated_before, limit, offset,
+          dated_after, dated_before, updated_after, updated_before, limit, offset,
         })).map(expenseView);
         return success(`Found ${expenses.length} expenses.`, {
           expenses, next_offset: expenses.length === limit ? offset + expenses.length : null,

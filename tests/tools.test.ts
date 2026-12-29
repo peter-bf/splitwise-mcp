@@ -18,6 +18,7 @@ function setup(readOnly = false, created: Expense = expense) {
     get_expenses: { expenses: [expense] }, "get_expense/30": { expense },
     create_expense: { expenses: [created], errors: {} }, "update_expense/30": { expenses: [expense] },
     "delete_expense/30": { success: false, errors: { expense: ["already deleted"] } },
+    get_comments: { comments: [{ id: 50, content: "Nice", user: { ...me, email: "private@example.com" } }] },
     create_comment: { comment: { id: 50, relation_id: 30, content: "Nice" } },
   };
   const client = new SplitwiseClient({ apiKey: "fixture-token", readOnly, fetch: async (input, init) => {
@@ -179,7 +180,7 @@ test("MCP lists all capabilities and returns readable and structured results", a
   await client.connect(clientTransport);
   try {
     const { tools: listed } = await client.listTools();
-    assert.equal(listed.length, 14);
+    assert.equal(listed.length, 16);
     assert.match(client.getInstructions() ?? "", /dry_run: false/);
     assert.match(client.getInstructions() ?? "", /setup_help/);
     assert.equal(listed.find(tool => tool.name === "list_expenses")?.inputSchema.properties?.dated_after !== undefined, true);
@@ -255,4 +256,22 @@ test("clientFromEnv loads tools without any credentials so setup_help still work
   const tools = createToolset(clientFromEnv({ SPLITWISE_CREDENTIALS_FILE: "/nonexistent/credentials.json" }));
   const result = await tools.setup_help.invoke({});
   assert.equal(result.ok && (result.data as { connected: boolean }).connected, false);
+});
+
+test("read-only expense lookup, comments and incremental updates", async () => {
+  const { tools, calls } = setup(true);
+  const item = await tools.get_expense.invoke({ expense_id: 30 });
+  assert.deepEqual(item.ok && (item.data as Expense).users, expense.users);
+  const comments = await tools.list_comments.invoke({ expense_id: 30 });
+  assert.ok(comments.ok);
+  assert.match(JSON.stringify(comments.data), /Nice/);
+  assert.doesNotMatch(JSON.stringify(comments.data), /private@example/);
+  assert.equal(calls[1].query.get("expense_id"), "30");
+  const range = { updated_after: "2026-01-01", updated_before: "2026-02-01" };
+  assert.ok((await tools.list_expenses.invoke(range)).ok);
+  assert.equal(calls[2].query.get("updated_after"), "2026-01-01T00:00:00.000Z");
+  assert.equal(calls[2].query.get("updated_before"), "2026-02-01T00:00:00.000Z");
+  assert.equal((await tools.list_expenses.invoke({ ...range, updated_after: "2026-03-01" })).ok, false);
+  assert.equal(calls.length, 3);
+  assert.ok(calls.every(call => call.method === "GET"));
 });

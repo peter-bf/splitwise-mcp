@@ -54,6 +54,17 @@ const splitwise = SplitwiseClient.fromEnv();
 const groups = await splitwise.listGroups();
 ```
 
+### Codex (local stdio)
+
+From the built checkout, register a read-only server and start a fresh Codex session.
+
+```sh
+codex mcp add splitwise --env SPLITWISE_READ_ONLY=true -- "$(command -v node)" "$PWD/packages/mcp/dist/main.js" --stdio
+```
+
+Ask Codex to run `setup_help` to check the connection. Keep login credentials out of chat.
+Codex starts the process on demand. No HTTP listener or hosted gateway is needed.
+
 ### Claude Desktop (stdio)
 
 In Claude Desktop, open **Settings → Developer → Edit Config** and add this entry. Replace the Node binary path and checkout path with absolute paths for your machine. Keep this config private.
@@ -135,7 +146,9 @@ The server tells agents how to use it: the MCP `initialize` response carries ins
 | `get_group` | Pass `group` to get members and original/simplified debts. |
 | `list_friends` | List friends and balances with you. |
 | `get_balances` | Pass `group` or `friend`, or omit both for all friend balances. |
-| `list_expenses` | Optional `group` or `friend`, `dated_after`, `dated_before`, `limit` (default 20), and `offset`. Dates accept ISO timestamps or UTC calendar dates interpreted as midnight. |
+| `get_expense` | Read an expense and its shares by `expense_id`. |
+| `list_comments` | Read comments by `expense_id`. |
+| `list_expenses` | Optional `group` or `friend`, `dated_after`, `dated_before`, `updated_after`, `updated_before`, `limit` (default 20), and `offset`. Dates accept ISO timestamps or UTC calendar dates interpreted as midnight. |
 | `create_expense` | Pass `description`, decimal-string `cost`, `currency_code`, and `split`; optional `group` (default 0, no group), `details`, `date`, `category_id`, `dry_run` and `idempotency_key`. |
 | `update_expense` | Pass `expense_id` and changed fields. A new `split` replaces all shares and is required to change `cost`. Supports `dry_run`. |
 | `delete_expense` | Pass `expense_id`; supports `dry_run`. |
