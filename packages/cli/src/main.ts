@@ -17,12 +17,19 @@ function readLoginFields(): Promise<{ email: string; password: string }> {
     let stage: "email" | "password" | "done" = "email";
     let email = "";
     let password = "";
+    let afterEmailCR = false;
     const onData = (chunk: string) => {
       for (const c of chunk) {
         if (stage === "done") break;
+        // A pasted CRLF can span two data events. Consume it as one newline.
+        if (afterEmailCR) {
+          afterEmailCR = false;
+          if (c === "\n") continue;
+        }
         if (c === "\x03") { process.stdout.write("\n"); process.exit(130); }
         if (c === "\r" || c === "\n") {
           if (stage === "email") {
+            afterEmailCR = c === "\r";
             stage = "password";
             process.stdout.write("\nPassword (typed once, stored nowhere): ");
           } else if (stage === "password") {
